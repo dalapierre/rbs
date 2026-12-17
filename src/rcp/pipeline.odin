@@ -14,7 +14,6 @@ RCP_Error :: enum {
 	Shader_Compiler_Not_Found,
 	Shader_Compilation_Failed,
 	Asset_Source_Not_Found,
-	Asset_Is_Directory,
 }
 
 Error :: union #shared_nil {

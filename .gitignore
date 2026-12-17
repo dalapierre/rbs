@@ -1,5 +1,6 @@
 bin/
 tmp/
+.rcp-cache
 
 *.exe
 rbs
