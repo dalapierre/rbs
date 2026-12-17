@@ -22,13 +22,10 @@ resolve_cache_dir :: proc(allocator := context.allocator) -> (string, Error) {
 	return filepath.join({root, CACHE_DIR_NAME}, allocator)
 }
 
-@(private="package")
-compute_asset_hash :: proc(
+@(private="file")
+hash_file_with_meta :: proc(
 	source_path: string,
-	out_path: string,
-	stage: Shader_Stage,
-	format: Shader_Format,
-	compiler: Shader_Compiler = .Auto,
+	meta: string,
 	allocator := context.allocator,
 ) -> (string, Error) {
 	data, read_err := os.read_entire_file(source_path, allocator)
@@ -38,8 +35,6 @@ compute_asset_hash :: proc(
 	ctx: sha2.Context_256
 	sha2.init_256(&ctx)
 	sha2.update(&ctx, data)
-
-	meta := fmt.tprintf("|%s|%v|%v|%v", out_path, stage, format, compiler)
 	sha2.update(&ctx, transmute([]u8)meta)
 
 	digest: [sha2.DIGEST_SIZE_256]u8
@@ -47,6 +42,29 @@ compute_asset_hash :: proc(
 
 	encoded := hex.encode(digest[:], allocator)
 	return string(encoded), nil
+}
+
+@(private="package")
+compute_asset_hash :: proc(
+	source_path: string,
+	out_path: string,
+	stage: Shader_Stage,
+	format: Shader_Format,
+	compiler: Shader_Compiler = .Auto,
+	allocator := context.allocator,
+) -> (string, Error) {
+	meta := fmt.tprintf("|%s|%v|%v|%v", out_path, stage, format, compiler)
+	return hash_file_with_meta(source_path, meta, allocator)
+}
+
+@(private="package")
+compute_copy_hash :: proc(
+	source_path: string,
+	out_path: string,
+	allocator := context.allocator,
+) -> (string, Error) {
+	meta := fmt.tprintf("|copy|%s", out_path)
+	return hash_file_with_meta(source_path, meta, allocator)
 }
 
 @(private="package")
