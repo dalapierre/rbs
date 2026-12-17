@@ -106,13 +106,6 @@ test_build_compiler_args_dxc :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_compile_shader_missing_source :: proc(t: ^testing.T) {
-	p := init_pipeline("bin")
-	err := compile_shader(p, "/nonexistent/shader.vert.hlsl", .Vertex, .SPIRV)
-	testing.expect_value(t, err, RCP_Error.Shader_Source_Not_Found)
-}
-
-@(test)
 test_asset_cache_hit_miss_and_invalidation :: proc(t: ^testing.T) {
 	tmp := fmt.aprintf("/tmp/rcp_cache_test_%d", time.now()._nsec)
 	defer delete(tmp)

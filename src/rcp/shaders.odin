@@ -32,14 +32,13 @@ Shader_Stage :: enum {
 
 /*
 	Compile a shader source file into the pipeline's content directory.
+	Exits the build process with status 1 if compilation or setup fails.
 
 	* p - Content pipeline
 	* shader_path - Path to the source shader file
 	* stage - Shader pipeline stage (.Vertex, .Fragment, or .Compute)
 	* format - Target shader bytecode format (e.g. .SPIRV)
 	* compiler - Shader compiler to use (default .Auto)
-
-	returns nil on success, or an Error if compilation fails
 */
 compile_shader :: proc(
 	p: Pipeline,
@@ -47,48 +46,66 @@ compile_shader :: proc(
 	stage: Shader_Stage,
 	format: Shader_Format,
 	compiler: Shader_Compiler = .Auto,
-) -> Error {
+) {
 	if shader_path == "" || !os.exists(shader_path) {
 		fmt.eprintfln("Shader source does not exist: %s", shader_path)
-		return .Shader_Source_Not_Found
+		os.exit(1)
 	}
 
 	content_dir, dir_err := resolve_content_dir(p)
-	if dir_err != nil do return dir_err
+	if dir_err != nil {
+		fmt.eprintfln("Failed to resolve content directory: %v", dir_err)
+		os.exit(1)
+	}
 	defer delete(content_dir)
 
 	if mk_err := os.make_directory_all(content_dir); mk_err != nil && mk_err != .Exist {
-		return mk_err
+		fmt.eprintfln("Failed to create content directory: %v", mk_err)
+		os.exit(1)
 	}
 
 	out_path, out_err := build_output_path(content_dir, shader_path, format)
-	if out_err != nil do return out_err
+	if out_err != nil {
+		fmt.eprintfln("Failed to build shader output path: %v", out_err)
+		os.exit(1)
+	}
 	defer delete(out_path)
 
 	resolved_compiler, comp_ok := resolve_compiler(compiler, format)
 	if !comp_ok {
 		fmt.eprintfln("No compatible shader compiler found on PATH for %v (%v)", compiler, format)
-		return .Shader_Compiler_Not_Found
+		os.exit(1)
 	}
 
 	cache_dir, cache_dir_err := resolve_cache_dir()
-	if cache_dir_err != nil do return cache_dir_err
+	if cache_dir_err != nil {
+		fmt.eprintfln("Failed to resolve cache directory: %v", cache_dir_err)
+		os.exit(1)
+	}
 	defer delete(cache_dir)
 
 	asset_hash, hash_err := compute_asset_hash(shader_path, out_path, stage, format, resolved_compiler)
-	if hash_err != nil do return hash_err
+	if hash_err != nil {
+		fmt.eprintfln("Failed to hash shader asset: %v", hash_err)
+		os.exit(1)
+	}
 	defer delete(asset_hash)
 
 	if is_cached(cache_dir, asset_hash, out_path) {
-		return nil
+		return
 	}
 
 	args := build_compiler_args(resolved_compiler, shader_path, out_path, format, stage)
 	defer delete(args)
 
-	if err := run_compiler(args[:]); err != nil do return err
+	if err := run_compiler(args[:]); err != nil {
+		os.exit(1)
+	}
 
-	return write_cache_entry(cache_dir, asset_hash)
+	if write_err := write_cache_entry(cache_dir, asset_hash); write_err != nil {
+		fmt.eprintfln("Failed to write shader cache entry: %v", write_err)
+		os.exit(1)
+	}
 }
 
 @(private="package")

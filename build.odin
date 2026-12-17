@@ -1,7 +1,6 @@
 package build
 
 import "core:os"
-import "core:fmt"
 import rbs "src"
 
 main :: proc() {
