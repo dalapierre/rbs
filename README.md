@@ -94,3 +94,55 @@ process_flags :: proc(ctx: ^rbs.Context) {
 - Add prebuild steps through `rbs.add_pre_build_step`
 - Add post build steps through `rbs.add_post_build_step`
 
+### Content Pipeline (`rcp`)
+
+`rcp` (Rune Content Pipeline) is an optional subpackage under `rbs/rcp` for compiling assets such as shaders into your profile's output content directory (defaulting to `<output>/content`).
+
+```odin
+package build
+
+import "rbs"
+import "rbs/rcp"
+
+main :: proc() {
+    ctx := rbs.init_context()
+    defer rbs.dispose_context(ctx)
+
+    rbs.add_profile(&ctx, "DEBUG", {
+        entry  = "src",
+        flags  = "-vet -debug",
+        mode   = .Executable,
+        name   = "game",
+        output = "bin",
+        arch   = ODIN_ARCH,
+        os     = ODIN_OS,
+    })
+
+    // Outputs compiled assets to bin/content (pass "" as 2nd arg to output directly to bin/)
+    rbs.add_service(&ctx, rcp.init_pipeline("bin"))
+
+    rbs.add_pre_build_step(&ctx, compile_shaders)
+    rbs.add_command(&ctx, "build", build)
+
+    rbs.process(ctx)
+}
+
+compile_shaders :: proc(ctx: rbs.Context, p: rbs.Profile) {
+    pipeline, ok := rbs.get_service(ctx, rcp.Pipeline)
+    if !ok do return
+
+    rcp.compile_shader(pipeline, "shaders/triangle.vert.hlsl", .Vertex, .SPIRV)
+    rcp.compile_shader(pipeline, "shaders/triangle.frag.hlsl", .Fragment, .SPIRV)
+    // Optionally specify a compiler:
+    // rcp.compile_shader(pipeline, "shaders/triangle.vert.glsl", .Vertex, .SPIRV, .Glslc)
+}
+
+build :: proc(ctx: rbs.Context, p: rbs.Profile) { rbs.exec_cmd(ctx, .Build, p) }
+```
+
+- **Formats**: `.SPIRV` (`.spv`), `.DXIL` (`.dxil`), `.DXBC` (`.dxbc`), `.MSL` (`.msl`).
+- **Stages**: `.Vertex`, `.Fragment`, `.Compute`.
+- **Compilers**: `.Auto` (default), `.Shadercross`, `.Glslc`, `.Glslang`, `.Dxc` (resolved from `PATH`).
+- **Caching**: Source contents and build parameters are hashed into `.rcp-cache/` at the build root; unchanged assets whose output file still exists are skipped automatically.
+
+

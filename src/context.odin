@@ -21,6 +21,7 @@ Context :: struct {
     pre_build_steps:    [dynamic]Command,
     post_build_steps:   [dynamic]Command,
     dependencies:       [dynamic]string,
+    services:           map[typeid]rawptr,
     default_profile:    string
 }
 
@@ -45,7 +46,8 @@ init_context :: proc() -> Context {
         profiles            = make(map[string]Profile),
         pre_build_steps     = make([dynamic]Command),
         post_build_steps    = make([dynamic]Command),
-        dependencies        = make([dynamic]string)
+        dependencies        = make([dynamic]string),
+        services            = make(map[typeid]rawptr),
     }
 }
 
@@ -102,6 +104,10 @@ dispose_context :: proc(ctx: Context) {
     delete(ctx.pre_build_steps)
     delete(ctx.post_build_steps)
     delete(ctx.dependencies)
+    for _, ptr in ctx.services {
+        free(ptr)
+    }
+    delete(ctx.services)
 }
 
 /*
@@ -131,6 +137,37 @@ add_post_build_step :: proc(ctx: ^Context, cmd: Command) {
 	* dep - Filesystem path of the dependency
 */
 add_dependency :: proc(ctx: ^Context, dep: string) { append(&ctx.dependencies, dep) }
+
+/*
+	Register a typed service on the build context (overwrites any existing service of the same type).
+
+	* ctx - Context to mutate
+	* service - Service value to store
+*/
+add_service :: proc(ctx: ^Context, service: $T) {
+    tid := typeid_of(T)
+    if existing, ok := ctx.services[tid]; ok {
+        free(existing)
+    }
+    ptr := new(T)
+    ptr^ = service
+    ctx.services[tid] = ptr
+}
+
+/*
+	Retrieve a typed service previously registered on the build context.
+
+	* ctx - Context to search
+	* T - Service type to look up
+
+	returns the service value and true if found, otherwise {}, false
+*/
+get_service :: proc(ctx: Context, $T: typeid) -> (T, bool) {
+    tid := typeid_of(T)
+    ptr, ok := ctx.services[tid]
+    if !ok do return {}, false
+    return (cast(^T)ptr)^, true
+}
 
 /*
 	Parse CLI args, resolve command + profile, and invoke the handler.
