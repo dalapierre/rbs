@@ -102,6 +102,8 @@ compile_shader :: proc(
 		os.exit(1)
 	}
 
+	fmt.printfln("[Compiled]: %s", filepath.base(shader_path))
+
 	if write_err := write_cache_entry(cache_dir, asset_hash); write_err != nil {
 		fmt.eprintfln("Failed to write shader cache entry: %v", write_err)
 		os.exit(1)
