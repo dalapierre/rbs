@@ -1,7 +1,6 @@
 package build
 
 import "core:os"
-import "core:fmt"
 import rbs "src"
 
 main :: proc() {
@@ -32,7 +31,17 @@ main :: proc() {
     }
 }
 
-run_tests :: proc(ctx: rbs.Context, p: rbs.Profile) { rbs.exec_cmd(ctx, .Test, p) }
+run_tests :: proc(ctx: rbs.Context, p: rbs.Profile) {
+    if err := rbs.exec_cmd(ctx, .Test, p); err != nil {
+        os.exit(1)
+    }
+    rcp_profile := p
+    rcp_profile.entry = "src/rcp"
+    rcp_profile.name = "rcp_test"
+    if err := rbs.exec_cmd(ctx, .Test, rcp_profile); err != nil {
+        os.exit(1)
+    }
+}
 
 run_ci :: proc(ctx: rbs.Context, p: rbs.Profile) {
     opt := rbs.Copy_Option{pattern = "_test", mode = .Exclude}

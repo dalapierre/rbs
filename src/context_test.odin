@@ -116,3 +116,29 @@ test_add_dependency :: proc(t: ^testing.T) {
 	testing.expect_value(t, ctx.dependencies[0], "libs/foo.so")
 	testing.expect_value(t, ctx.dependencies[1], "libs/bar.so")
 }
+
+@(test)
+test_add_and_get_service :: proc(t: ^testing.T) {
+	Dummy_Service :: struct {
+		name:  string,
+		count: int,
+	}
+
+	ctx := init_context()
+	defer dispose_context(ctx)
+
+	_, missing := get_service(ctx, Dummy_Service)
+	testing.expect(t, !missing)
+
+	add_service(&ctx, Dummy_Service{name = "first", count = 1})
+	got, ok := get_service(ctx, Dummy_Service)
+	testing.expect(t, ok)
+	testing.expect_value(t, got.name, "first")
+	testing.expect_value(t, got.count, 1)
+
+	add_service(&ctx, Dummy_Service{name = "second", count = 2})
+	got2, ok2 := get_service(ctx, Dummy_Service)
+	testing.expect(t, ok2)
+	testing.expect_value(t, got2.name, "second")
+	testing.expect_value(t, got2.count, 2)
+}
